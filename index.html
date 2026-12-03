@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sniper Range: 1P & 2P Duel</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+  body {
+    background-color: #0d1117;
+    color: #e6edf3;
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+  #ui-header {
+    width: 960px;
+    max-width: 98vw;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-bottom: none;
+    padding: 10px 18px;
+    border-radius: 10px 10px 0 0;
+  }
+  .hud-group {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .badge {
+    background: #21262d;
+    border: 1px solid #30363d;
+    padding: 5px 12px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .badge span.val {
+    color: #58a6ff;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .p1-color { color: #3fb950 !important; }
+  .p2-color { color: #f85149 !important; }
+  #game-container {
+    position: relative;
+    width: 960px;
+    max-width: 98vw;
+    height: 560px;
+    background: #090c10;
+    border: 1px solid #30363d;
+    border-radius: 0 0 10px 10px;
+    overflow: hidden;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(13, 17, 23, 0.88);
+    backdrop-filter: blur(4px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    z-index: 10;
+  }
+  .hidden {
+    display: none !important;
+  }
+  h1 {
+    font-size: 36px;
+    letter-spacing: 1.5px;
+    margin-bottom: 8px;
+    color: #ffffff;
+    text-transform: uppercase;
+  }
+  p.subtitle {
+    color: #8b949e;
+    margin-bottom: 24px;
+    max-width: 540px;
+    line-height: 1.5;
+  }
+  .btn-row {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  button {
+    background: #238636;
+    color: #ffffff;
+    border: 1px solid rgba(240,246,252,0.1);
+    padding: 12px 24px;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 0.1s, background 0.15s;
+  }
+  button:hover {
+    background: #2ea043;
+    transform: translateY(-1px);
+  }
+  button.secondary {
+    background: #1f6feb;
+  }
+  button.secondary:hover {
+    background: #388bfd;
+  }
+  button.small-btn {
+    padding: 6px 12px;
+    font-size: 13px;
+    background: #21262d;
+    border-color: #30363d;
+  }
+  button.small-btn:hover {
+    background: #30363d;
+  }
+  .controls-box {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 14px 20px;
+    font-size: 13px;
+    color: #c9d1d9;
+    text-align: left;
+    max-width: 560px;
+    line-height: 1.6;
+  }
+  .controls-box strong {
+    color: #58a6ff;
+  }
+  #turn-banner {
+    position: absolute;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(22, 27, 34, 0.9);
+    border: 1px solid #30363d;
+    padding: 6px 18px;
+    border-radius: 20px;
+    font-weight: 700;
+    font-size: 15px;
+    pointer-events: none;
+    z-index: 5;
+  }
+</style>
+</head>
+<body>
+
+<div id="ui-header">
+  <div class="hud-group">
+    <div class="badge">MODE: <span id="hud-mode" class="val">1P</span></div>
+    <div class="badge" id="p1-badge">P1: <span id="hud-p1" class="val p1-color">0</span></div>
+    <div class="badge hidden" id="p2-badge">P2: <span id="hud-p2" class="val p2-color">0</span></div>
+  </div>
+  <div class="hud-group">
+    <div class="badge">WIND: <span id="hud-wind" class="val">0.0 m/s</span></div>
+    <div class="badge">AMMO: <span id="hud-ammo" class="val">5</span></div>
+    <div class="badge">TIME: <span id="hud-time" class="val">60s</span></div>
+    <button class="small-btn" id="menu-btn">Menu</button>
+  </div>
+</div>
+
+<div id="game-container">
+  <div id="turn-banner" class="hidden">PLAYER 1'S TURN</div>
+  <canvas id="gameCanvas" width="960" height="560"></canvas>
+
+  <!-- Start Menu Overlay -->
+  <div id="start-overlay" class="overlay">
+    <h1>Sniper Range</h1>
+    <p class="subtitle">Account for wind drift, bullet drop over distance, and scope sway. Hit bullseyes for maximum points.</p>
+    <div class="btn-row">
+      <button id="btn-1p">1 Player Mode</button>
+      <button id="btn-2p" class="secondary">2 Player Duel (Turn-Based)</button>
+    </div>
+    <div class="controls-box">
+      <div><strong>Aim:</strong> Move Mouse &nbsp;|&nbsp; <strong>Zoom Scope (2.5x):</strong> Right Click or Hold <strong>Shift</strong></div>
+      <div><strong>Hold Breath (Steady Aim):</strong> Hold <strong>Space</strong> &nbsp;|&nbsp; <strong>Fire:</strong> Left Click</div>
+      <div><strong>Reload:</strong> Press <strong>R</strong> (Automatic when empty in 1P; 5 shots per round in 2P)</div>
+      <div><strong>Scoring:</strong> Bullseye = 100 pts &bull; Inner Ring = 60 pts &bull; Outer Ring = 30 pts &bull; Moving Targets = 1.5x</div>
+    </div>
+  </div>
+
+  <!-- Round Transition Overlay (2P) -->
+  <div id="turn-overlay" class="overlay hidden">
+    <h1 id="turn-title">Player 1 Complete</h1>
+    <p id="turn-summary" class="subtitle">Score: 0</p>
+    <button id="btn-next-turn">Start Player 2 Turn</button>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <h1 id="gameover-title">Session Complete</h1>
+    <p id="gameover-summary" class="subtitle">Final Score: 0</p>
+    <div class="btn-row">
+      <button id="btn-restart">Play Again</button>
+      <button id="btn-home" class="secondary">Main Menu</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // UI Elements
+  const hudMode = document.getElementById('hud-mode');
+  const hudP1 = document.getElementById('hud-p1');
+  const hudP2 = document.getElementById('hud-p2');
+  const p2Badge = document.getElementById('p2-badge');
+  const hudWind = document.getElementById('hud-wind');
+  const hudAmmo = document.getElementById('hud-ammo');
+  const hudTime = document.getElementById('hud-time');
+  const turnBanner = document.getElementById('turn-banner');
+
+  const startOverlay = document.getElementById('start-overlay');
+  const turnOverlay = document.getElementById('turn-overlay');
+  const gameoverOverlay = document.getElementById('gameover-overlay');
+
+  // Audio Synthesizer (Web Audio API - zero external files)
+  let audioCtx = null;
+  function playShotSound() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(28, audioCtx.currentTime + 0.25);
+      gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.25);
+    } catch (e) {}
+  }
+
+  function playHitSound(isBullseye) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(isBullseye ? 880 : 520, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(isBullseye ? 1320 : 660, audioCtx.currentTime + 0.14);
+      gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.15);
+    } catch (e) {}
+  }
+
+  // Game State
+  let state = {
+    running: false,
+    mode: '1P', // '1P' or '2P'
+    currentPlayer: 1,
+    p1Score: 0,
+    p2Score: 0,
+    ammo: 5,
+    maxAmmo: 5,
+    reloading: false,
+    reloadTimer: 0,
+    timeLeft: 60,
+    wind: 0, // -5.0 to +5.0 m/s
+    mouseX: canvas.width / 2,
+    mouseY: canvas.height / 2,
+    zoomed: false,
+    holdingBreath: false,
+    breathStamina: 100,
+    swayTime: 0,
+    recoilY: 0,
+    targets: [],
+    bulletMarks: [],
+    floatingTexts: [],
+    particles: [],
+    lastTime: 0
+  };
+
+  // Target Class
+  class Target {
+    constructor(laneY, distanceMeters, moving) {
+      this.distance = distanceMeters; // 100m to 400m
+      // Scale inversely with distance
+      const scale = 1 - (distanceMeters - 100) / 480;
+      this.radius = Math.max(18, Math.round(38 * scale));
+      this.y = laneY;
+      this.x = 120 + Math.random() * (canvas.width - 240);
+      this.moving = moving;
+      this.speed = moving ? (45 + Math.random() * 65) * (Math.random() < 0.5 ? 1 : -1) : 0;
+      this.hitAnim = 0;
+    }
+
+    update(dt) {
+      if (this.moving) {
+        this.x += this.speed * dt;
+        const margin = this.radius + 40;
+        if (this.x < margin) {
+          this.x = margin;
+          this.speed *= -1;
+        } else if (this.x > canvas.width - margin) {
+          this.x = canvas.width - margin;
+          this.speed *= -1;
+        }
+      }
+      if (this.hitAnim > 0) this.hitAnim = Math.max(0, this.hitAnim - dt * 3);
+    }
+
+    draw(ctx) {
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      if (this.hitAnim > 0) {
+        const s = 1 + Math.sin(this.hitAnim * Math.PI) * 0.15;
+        ctx.scale(s, s);
+      }
+
+      // Stand post
+      ctx.fillStyle = '#4a3525';
+      ctx.fillRect(-3, this.radius * 0.7, 6, 48);
+
+      // Outer white ring
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+      ctx.fillStyle = '#f0f6fc';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#1f2428';
+      ctx.stroke();
+
+      // Blue ring
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius * 0.66, 0, Math.PI * 2);
+      ctx.fillStyle = '#1f6feb';
+      ctx.fill();
+
+      // Red bullseye
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius * 0.32, 0, Math.PI * 2);
+      ctx.fillStyle = '#da3633';
+      ctx.fill();
+
+      // Distance tag
+      ctx.fillStyle = 'rgba(13, 17, 23, 0.75)';
+      ctx.fillRect(-22, -this.radius - 20, 44, 15);
+      ctx.fillStyle = '#e6edf3';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${this.distance}m`, 0, -this.radius - 9);
+
+      ctx.restore();
+    }
+  }
+
+  function randomizeWind() {
+    state.wind = Math.round((Math.random() * 10 - 5) * 10) / 10;
+    const dir = state.wind > 0 ? '→' : state.wind < 0 ? '←' : '•';
+    hudWind.textContent = `${Math.abs(state.wind).toFixed(1)} m/s ${dir}`;
+  }
+
+  function spawnTargets() {
+    state.targets = [
+      new Target(235, 350, true),
+      new Target(295, 250, true),
+      new Target(365, 180, false),
+      new Target(440, 120, false)
+    ];
+  }
+
+  function updateHUD() {
+    hudMode.textContent = state.mode;
+    hudP1.textContent = state.p1Score;
+    hudP2.textContent = state.p2Score;
+    hudAmmo.textContent = state.reloading ? 'RLD' : state.ammo;
+    hudTime.textContent = `${Math.ceil(state.timeLeft)}s`;
+
+    if (state.mode === '2P') {
+      p2Badge.classList.remove('hidden');
+      turnBanner.classList.remove('hidden');
+      turnBanner.textContent = `PLAYER ${state.currentPlayer}'S TURN (${state.ammo} SHOTS LEFT)`;
+      turnBanner.style.color = state.currentPlayer === 1 ? '#3fb950' : '#f85149';
+    } else {
+      p2Badge.classList.add('hidden');
+      turnBanner.classList.add('hidden');
+    }
+  }
+
+  function startGame(mode) {
+    state.mode = mode;
+    state.currentPlayer = 1;
+    state.p1Score = 0;
+    state.p2Score = 0;
+    state.bulletMarks = [];
+    state.floatingTexts = [];
+    state.particles = [];
+    startOverlay.classList.add('hidden');
+    turnOverlay.classList.add('hidden');
+    gameoverOverlay.classList.add('hidden');
+    beginRound();
+  }
+
+  function beginRound() {
+    state.ammo = 5;
+    state.reloading = false;
+    state.timeLeft = state.mode === '1P' ? 60 : 45;
+    state.breathStamina = 100;
+    state.recoilY = 0;
+    state.bulletMarks = [];
+    randomizeWind();
+    spawnTargets();
+    updateHUD();
+    state.running = true;
+    state.lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+  }
+
+  function triggerReload() {
+    if (state.reloading || state.ammo === state.maxAmmo || state.mode === '2P') return;
+    state.reloading = true;
+    state.reloadTimer = 1.2;
+    updateHUD();
+  }
+
+  function getAimPoint() {
+    const swayAmp = state.holdingBreath && state.breathStamina > 0 ? 1.5 : (state.zoomed ? 11 : 6);
+    const swayX = Math.sin(state.swayTime * 2.1) * swayAmp;
+    const swayY = Math.cos(state.swayTime * 1.6) * swayAmp * 0.85 - state.recoilY;
+    return {
+      x: state.mouseX + swayX,
+      y: state.mouseY + swayY
+    };
+  }
+
+  function addFloatingText(x, y, text, color) {
+    state.floatingTexts.push({ x, y, text, color, alpha: 1.0 });
+  }
+
+  function spawnParticles(x, y, color) {
+    for (let i = 0; i < 14; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = 40 + Math.random() * 110;
+      state.particles.push({
+        x, y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        life: 0.45 + Math.random() * 0.25,
+        color
+      });
+    }
+  }
+
+  function fireShot() {
+    if (!state.running || state.reloading || state.ammo <= 0) return;
+
+    playShotSound();
+    state.ammo--;
+    state.recoilY = 26;
+
+    const aim = getAimPoint();
+    let hitTarget = null;
+    let impactX = aim.x;
+    let impactY = aim.y;
+    let bestDist = Infinity;
+
+    // Evaluate targets from closest (front) to farthest (back)
+    const sortedTargets = [...state.targets].sort((a, b) => a.distance - b.distance);
+
+    for (const t of sortedTargets) {
+      // Ballistics calculation based on target distance
+      const distFactor = t.distance / 100;
+      const windOffset = state.wind * distFactor * 5.2;
+      const dropOffset = Math.pow(distFactor, 1.85) * 4.5;
+
+      const testX = aim.x + windOffset;
+      const testY = aim.y + dropOffset;
+
+      const dx = testX - t.x;
+      const dy = testY - t.y;
+      const d = Math.hypot(dx, dy);
+
+      if (d <= t.radius && d < bestDist) {
+        bestDist = d;
+        hitTarget = t;
+        impactX = testX;
+        impactY = testY;
+      }
+    }
+
+    if (hitTarget) {
+      hitTarget.hitAnim = 1.0;
+      const ratio = bestDist / hitTarget.radius;
+      let pts = 30;
+      let label = 'OUTER +30';
+      let isBull = false;
+
+      if (ratio <= 0.32) {
+        pts = 100;
+        label = 'BULLSEYE! +100';
+        isBull = true;
+      } else if (ratio <= 0.66) {
+        pts = 60;
+        label = 'INNER +60';
+      }
+
+      if (hitTarget.moving) {
+        pts = Math.round(pts * 1.5);
+        label += ' (MOVING 1.5x)';
+      }
+
+      playHitSound(isBull);
+      spawnParticles(impactX, impactY, isBull ? '#ff7b72' : '#58a6ff');
+      addFloatingText(impactX, impactY - 18, label, isBull ? '#ffa657' : '#3fb950');
+
+      if (state.currentPlayer === 1) state.p1Score += pts;
+      else state.p2Score += pts;
+
+      // Relocate static targets slightly after hit for variety
+      if (!hitTarget.moving) {
+        hitTarget.x = 120 + Math.random() * (canvas.width - 240);
+      }
+    } else {
+      // Missed shot - apply default mid-range wind/drop for visual mark
+      impactX = aim.x + state.wind * 10;
+      impactY = aim.y + 12;
+      addFloatingText(impactX, impactY - 10, 'MISS', '#8b949e');
+      spawnParticles(impactX, impactY, '#8b949e');
+    }
+
+    state.bulletMarks.push({ x: impactX, y: impactY, hit: !!hitTarget });
+    if (state.bulletMarks.length > 20) state.bulletMarks.shift();
+
+    // Shift wind slightly after each shot
+    state.wind = Math.max(-5, Math.min(5, Math.round((state.wind + (Math.random() * 1.6 - 0.8)) * 10) / 10));
+    const dir = state.wind > 0 ? '→' : state.wind < 0 ? '←' : '•';
+    hudWind.textContent = `${Math.abs(state.wind).toFixed(1)} m/s ${dir}`;
+
+    updateHUD();
+
+    if (state.ammo <= 0) {
+      if (state.mode === '1P') {
+        triggerReload();
+      } else {
+        setTimeout(endTurnOrMatch, 700);
+      }
+    }
+  }
+
+  function endTurnOrMatch() {
+    state.running = false;
+    state.zoomed = false;
+
+    if (state.mode === '2P' && state.currentPlayer === 1) {
+      document.getElementById('turn-title').textContent = 'Player 1 Turn Complete';
+      document.getElementById('turn-summary').textContent = `Player 1 scored ${state.p1Score} points. Pass the controls to Player 2!`;
+      turnOverlay.classList.remove('hidden');
+    } else {
+      showGameOver();
+    }
+  }
+
+  function showGameOver() {
+    state.running = false;
+    state.zoomed = false;
+    const titleEl = document.getElementById('gameover-title');
+    const sumEl = document.getElementById('gameover-summary');
+
+    if (state.mode === '1P') {
+      titleEl.textContent = 'Range Session Complete';
+      sumEl.textContent = `Final Score: ${state.p1Score} points`;
+    } else {
+      if (state.p1Score > state.p2Score) {
+        titleEl.textContent = 'Player 1 Wins!';
+      } else if (state.p2Score > state.p1Score) {
+        titleEl.textContent = 'Player 2 Wins!';
+      } else {
+        titleEl.textContent = 'Draw Match!';
+      }
+      sumEl.textContent = `Player 1: ${state.p1Score} pts  |  Player 2: ${state.p2Score} pts`;
+    }
+    gameoverOverlay.classList.remove('hidden');
+  }
+
+  function drawEnvironment() {
+    // Sky gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, 240);
+    skyGrad.addColorStop(0, '#0f2027');
+    skyGrad.addColorStop(0.6, '#203a43');
+    skyGrad.addColorStop(1, '#2c5364');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, canvas.width, 240);
+
+    // Distant mountains
+    ctx.fillStyle = '#16242f';
+    ctx.beginPath();
+    ctx.moveTo(0, 240);
+    ctx.lineTo(140, 145);
+    ctx.lineTo(310, 210);
+    ctx.lineTo(520, 125);
+    ctx.lineTo(740, 200);
+    ctx.lineTo(960, 140);
+    ctx.lineTo(960, 240);
+    ctx.closePath();
+    ctx.fill();
+
+    // Range field ground
+    const groundGrad = ctx.createLinearGradient(0, 220, 0, canvas.height);
+    groundGrad.addColorStop(0, '#1e3524');
+    groundGrad.addColorStop(0.4, '#25442b');
+    groundGrad.addColorStop(1, '#182b1c');
+    ctx.fillStyle = groundGrad;
+    ctx.fillRect(0, 220, canvas.width, canvas.height - 220);
+
+    // Distance berm lines
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 2;
+    [255, 315, 385, 465].forEach(y => {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(canvas.width, y);
+      ctx.stroke();
+    });
+
+    // Wind flags along left side
+    [250, 380].forEach(fy => {
+      ctx.fillStyle = '#8b949e';
+      ctx.fillRect(36, fy - 32, 3, 32);
+      ctx.fillStyle = '#f85149';
+      ctx.beginPath();
+      ctx.moveTo(39, fy - 32);
+      const flagLen = state.wind * 6;
+      ctx.lineTo(39 + flagLen, fy - 26);
+      ctx.lineTo(39, fy - 20);
+      ctx.closePath();
+      ctx.fill();
+    });
+  }
+
+  function drawSceneObjects() {
+    drawEnvironment();
+
+    // Sort targets back-to-front so closer targets overlap farther ones properly
+    const renderOrder = [...state.targets].sort((a, b) => b.distance - a.distance);
+    for (const t of renderOrder) {
+      t.draw(ctx);
+    }
+
+    // Bullet impact marks
+    for (const m of state.bulletMarks) {
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = m.hit ? '#111111' : 'rgba(200, 200, 200, 0.45)';
+      ctx.fill();
+    }
+
+    // Particles
+    for (const p of state.particles) {
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = Math.max(0, p.life * 1.5);
+      ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+      ctx.globalAlpha = 1;
+    }
+
+    // Floating score popups
+    for (const ft of state.floatingTexts) {
+      ctx.save();
+      ctx.globalAlpha = ft.alpha;
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#000000';
+      ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+  }
+
+  function drawScopeOverlay(aim) {
+    if (!state.zoomed) {
+      // Standard hip-fire reticle
+      ctx.strokeStyle = 'rgba(88, 166, 255, 0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(aim.x - 14, aim.y);
+      ctx.lineTo(aim.x - 5, aim.y);
+      ctx.moveTo(aim.x + 5, aim.y);
+      ctx.lineTo(aim.x + 14, aim.y);
+      ctx.moveTo(aim.x, aim.y - 14);
+      ctx.lineTo(aim.x, aim.y - 5);
+      ctx.moveTo(aim.x, aim.y + 5);
+      ctx.lineTo(aim.x, aim.y + 14);
+      ctx.stroke();
+      return;
+    }
+
+    // Zoomed Sniper Scope Effect
+    const scopeRadius = 175;
+    ctx.save();
+
+    // Dark vignette outside scope
+    ctx.fillStyle = 'rgba(5, 8, 12, 0.94)';
+    ctx.beginPath();
+    ctx.rect(0, 0, canvas.width, canvas.height);
+    ctx.arc(aim.x, aim.y, scopeRadius, 0, Math.PI * 2, true);
+    ctx.fill();
+
+    // Scope glass ring
+    ctx.beginPath();
+    ctx.arc(aim.x, aim.y, scopeRadius, 0, Math.PI * 2);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#1f2428';
+    ctx.stroke();
+
+    // Crosshairs
+    ctx.strokeStyle = 'rgba(255, 70, 70, 0.85)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(aim.x - scopeRadius, aim.y);
+    ctx.lineTo(aim.x + scopeRadius, aim.y);
+    ctx.moveTo(aim.x, aim.y - scopeRadius);
+    ctx.lineTo(aim.x, aim.y + scopeRadius);
+    ctx.stroke();
+
+    // Mil-dots for windage & bullet drop estimation
+    ctx.fillStyle = '#ff4646';
+    for (let i = -3; i <= 3; i++) {
+      if (i === 0) continue;
+      ctx.beginPath();
+      ctx.arc(aim.x + i * 28, aim.y, 2.2, 0, Math.PI * 2);
+      ctx.arc(aim.x, aim.y + i * 28, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Breath stamina bar inside bottom of scope
+    const barW = 90;
+    const barH = 5;
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.fillRect(aim.x - barW / 2, aim.y + scopeRadius - 28, barW, barH);
+    ctx.fillStyle = state.breathStamina > 25 ? '#3fb950' : '#f85149';
+    ctx.fillRect(aim.x - barW / 2, aim.y + scopeRadius - 28, barW * (state.breathStamina / 100), barH);
+
+    ctx.restore();
+  }
+
+  function gameLoop(now) {
+    if (!state.running) return;
+    const dt = Math.min(0.05, (now - state.lastTime) / 1000);
+    state.lastTime = now;
+
+    // Timer
+    state.timeLeft -= dt;
+    if (state.timeLeft <= 0) {
+      state.timeLeft = 0;
+      updateHUD();
+      endTurnOrMatch();
+      return;
+    }
+
+    // Reload logic
+    if (state.reloading) {
+      state.reloadTimer -= dt;
+      if (state.reloadTimer <= 0) {
+        state.reloading = false;
+        state.ammo = state.maxAmmo;
+      }
+    }
+
+    // Breath & Sway
+    state.swayTime += dt;
+    if (state.holdingBreath && state.zoomed && state.breathStamina > 0) {
+      state.breathStamina = Math.max(0, state.breathStamina - dt * 32);
+      if (state.breathStamina === 0) state.holdingBreath = false;
+    } else {
+      state.breathStamina = Math.min(100, state.breathStamina + dt * 20);
+    }
+
+    // Recoil recovery
+    if (state.recoilY > 0) {
+      state.recoilY = Math.max(0, state.recoilY - dt * 65);
+    }
+
+    // Update entities
+    for (const t of state.targets) t.update(dt);
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = state.floatingTexts[i];
+      ft.y -= 28 * dt;
+      ft.alpha -= dt * 0.95;
+      if (ft.alpha <= 0) state.floatingTexts.splice(i, 1);
+    }
+
+    updateHUD();
+
+    // Render
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const aim = getAimPoint();
+
+    if (state.zoomed) {
+      // Magnify around aim center
+      const zoomFactor = 2.2;
+      ctx.save();
+      ctx.translate(aim.x, aim.y);
+      ctx.scale(zoomFactor, zoomFactor);
+      ctx.translate(-aim.x, -aim.y);
+      drawSceneObjects();
+      ctx.restore();
+    } else {
+      drawSceneObjects();
+    }
+
+    drawScopeOverlay(aim);
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  // Input Listeners
+  canvas.addEventListener('mousemove', e => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    state.mouseX = (e.clientX - rect.left) * scaleX;
+    state.mouseY = (e.clientY - rect.top) * scaleY;
+  });
+
+  canvas.addEventListener('mousedown', e => {
+    if (!state.running) return;
+    if (e.button === 0) {
+      fireShot();
+    } else if (e.button === 2) {
+      state.zoomed = !state.zoomed;
+    }
+  });
+
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  window.addEventListener('keydown', e => {
+    if (!state.running) return;
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      state.zoomed = true;
+    } else if (e.code === 'Space') {
+      e.preventDefault();
+      state.holdingBreath = true;
+    } else if (e.code === 'KeyR') {
+      triggerReload();
+    }
+  });
+
+  window.addEventListener('keyup', e => {
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      state.zoomed = false;
+    } else if (e.code === 'Space') {
+      state.holdingBreath = false;
+    }
+  });
+
+  // Button Events
+  document.getElementById('btn-1p').addEventListener('click', () => startGame('1P'));
+  document.getElementById('btn-2p').addEventListener('click', () => startGame('2P'));
+  document.getElementById('btn-next-turn').addEventListener('click', () => {
+    state.currentPlayer = 2;
+    turnOverlay.classList.add('hidden');
+    beginRound();
+  });
+  document.getElementById('btn-restart').addEventListener('click', () => startGame(state.mode));
+  document.getElementById('btn-home').addEventListener('click', () => {
+    gameoverOverlay.classList.add('hidden');
+    startOverlay.classList.remove('hidden');
+  });
+  document.getElementById('menu-btn').addEventListener('click', () => {
+    state.running = false;
+    state.zoomed = false;
+    turnOverlay.classList.add('hidden');
+    gameoverOverlay.classList.add('hidden');
+    startOverlay.classList.remove('hidden');
+  });
+
+  // Initial background draw
+  drawEnvironment();
+})();
+</script>
+</body>
+</html>
